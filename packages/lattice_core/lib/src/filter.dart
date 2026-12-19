@@ -21,6 +21,7 @@ enum FilterOperator {
   lessOrEqual,
   between,
   isIn,
+  isNotIn,
   isNull,
   isNotNull,
   isEmpty,
@@ -52,7 +53,8 @@ extension FilterOperatorInput on FilterOperator {
   bool get needsSecondValue => this == FilterOperator.between;
 
   /// Whether the operator takes a set of values rather than one.
-  bool get needsValueSet => this == FilterOperator.isIn;
+  bool get needsValueSet =>
+      this == FilterOperator.isIn || this == FilterOperator.isNotIn;
 
   /// A short English label, as a starting point for an adapter's menu.
   ///
@@ -85,6 +87,8 @@ extension FilterOperatorInput on FilterOperator {
         return 'is between';
       case FilterOperator.isIn:
         return 'is one of';
+      case FilterOperator.isNotIn:
+        return 'is not one of';
       case FilterOperator.isNull:
         return 'is blank';
       case FilterOperator.isNotNull:
@@ -117,6 +121,7 @@ List<FilterOperator> operatorsFor(ColumnType type) {
         FilterOperator.startsWith,
         FilterOperator.endsWith,
         FilterOperator.isIn,
+        FilterOperator.isNotIn,
         FilterOperator.isEmpty,
         FilterOperator.isNotEmpty,
       ];
@@ -130,6 +135,7 @@ List<FilterOperator> operatorsFor(ColumnType type) {
         FilterOperator.lessOrEqual,
         FilterOperator.between,
         FilterOperator.isIn,
+        FilterOperator.isNotIn,
         FilterOperator.isNull,
         FilterOperator.isNotNull,
       ];
@@ -259,6 +265,7 @@ class FilterCondition extends Filter {
       case FilterOperator.between:
         return value == null || secondValue == null;
       case FilterOperator.isIn:
+      case FilterOperator.isNotIn:
         // A value that is not a list at all is a malformed condition, not a
         // condition that hides every row: restoring a corrupt saved view
         // used to throw from here.
@@ -312,6 +319,12 @@ class FilterCondition extends Filter {
         final values = value;
         if (values is! Iterable) return true;
         return values.any((v) => _compare(actual, v) == 0);
+      // notEquals and notContains negate without guarding null, so this does
+      // too: a null is not one of ['a', 'b'], and the row is kept.
+      case FilterOperator.isNotIn:
+        final excluded = value;
+        if (excluded is! Iterable) return true;
+        return !excluded.any((v) => _compare(actual, v) == 0);
       case FilterOperator.isNull:
         return actual == null;
       case FilterOperator.isNotNull:
@@ -402,7 +415,7 @@ class FilterCondition extends Filter {
           throw FormatException('Unknown filter operator: $name', json),
     );
     var value = decodeFilterOperand(json['value']);
-    if (operator == FilterOperator.isIn && value != null && value is! List) {
+    if (operator.needsValueSet && value != null && value is! List) {
       // One value where a list belongs is readable: treat it as a set of one
       // rather than refusing the whole view.
       value = [value];
@@ -720,6 +733,7 @@ CompiledFilter compileCondition(FilterCondition condition, ColumnType? type) {
         (a) => a != null && compare(a, low) >= 0 && compare(a, high) <= 0,
       );
     case FilterOperator.isIn:
+    case FilterOperator.isNotIn:
       final raw = condition.value;
       if (raw is! Iterable) return const _AlwaysTrue();
       // The whole point of compiling: one hash lookup per row instead of a
@@ -728,9 +742,10 @@ CompiledFilter compileCondition(FilterCondition condition, ColumnType? type) {
       for (final value in raw) {
         keys.add(_setKey(normalise(coerce(value)), folded));
       }
+      final wanted = condition.operator == FilterOperator.isIn;
       return _CompiledPredicate(
         field,
-        (a) => keys.contains(_setKey(normalise(a), folded)),
+        (a) => keys.contains(_setKey(normalise(a), folded)) == wanted,
       );
     case FilterOperator.isNull:
       return _CompiledPredicate(field, (a) => a == null);
