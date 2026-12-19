@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+First published release. 0.1.0 was tagged in this repository but never
+reached pub.dev, so everything below it ships here too.
 
 - Conditional formatting rendered from the engine's rules: data bars drawn
   behind the value so they cost it no room, tone-coloured text, and tinted

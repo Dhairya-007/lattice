@@ -95,9 +95,9 @@ LatticeDataGrid<Employee>(
 
 ```yaml
 dependencies:
-  lattice_flutter: ^0.1.0   # the widgets
+  lattice_flutter: ^0.2.0   # the widgets
   # or, for the engine alone, with no Flutter:
-  lattice_core: ^0.2.0
+  lattice_core: ^0.5.0
 ```
 
 ## The architecture, and why it is like that
@@ -176,7 +176,7 @@ a newer one.
 
 ```yaml
 dependencies:
-  lattice_flutter: ^0.1.0
+  lattice_flutter: ^0.2.0
 ```
 
 ### The demo app

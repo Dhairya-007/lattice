@@ -4,7 +4,7 @@ description: >-
   Open source Flutter data grid and data table: frozen columns, virtualized
   rows, sorting, filtering, grouping with aggregates, range selection and
   inline editing.
-version: 0.1.0
+version: 0.2.0
 homepage: https://github.com/Dhairya-007/lattice
 repository: https://github.com/Dhairya-007/lattice
 issue_tracker: https://github.com/Dhairya-007/lattice/issues
@@ -42,8 +42,10 @@ dependencies:
   # is a deprecated shim.
   material_ui: ^1.11.0
   # Switched to a hosted constraint at release time; see RELEASING.md.
-  lattice_core:
-    path: ../lattice_core
+  # Spans 0.4.1 and 0.5.0: the adapter uses nothing 0.5.0 added, so it stays
+  # installable for anyone already on 0.4.1. Restore the path dependency in a
+  # follow-up commit so the monorepo keeps building against local core.
+  lattice_core: '>=0.4.1 <0.6.0'
 
 dev_dependencies:
   flutter_test:
