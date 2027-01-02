@@ -1,6 +1,81 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+
+Pivot tables. `buildPivot(rows, spec, read)` turns a field's distinct values
+into columns and aggregates what falls in each cell, with `PivotSpec` taking
+the row groupings, the pivoted field and one or more `Aggregation`s. Buckets
+and their order come from `GroupSpec`, cells from `Aggregation`, so a pivot
+sorts its headers the way the column sorts and sees computed columns the way
+the rest of the engine does.
+
+Totals are computed over the rows they cover, never by folding the cells of a
+row together. The two agree for `sum` and `count` and disagree for everything
+else: the average of four quarterly averages is not the year's average unless
+the quarters held equal row counts.
+
+A cell with no matching rows has no entry, rather than an entry holding zeros.
+"Nothing matched this combination" and "these rows summed to zero" are
+different facts, and a crosstab is mostly the first one.
+
+Columns are capped — 100 by default, `columnLimit` to change it. One column per
+distinct value is one column per row when the field is an id.
+`PivotTable.truncatedColumns` reports what was left out, and the omitted rows
+are excluded from the totals too, so the numbers match the columns on screen.
+
+Excel export. `XlsxExporter(columns, options).exportRows(rows)` returns a
+`.xlsx` workbook as a `Uint8List`, using nothing but `dart:convert` and
+`dart:typed_data`. Numbers go out as numbers, dates as date-formatted serials,
+booleans as booleans, and everything else as an inline string — so `00123` stays
+a string and a part number like `1-2` does not arrive as a date, which is what
+CSV cannot promise.
+
+ZIP entries are stored rather than deflated. Excel opens such a package
+happily, and the alternative is either a dependency, which this package does
+not take, or a compressor written here standing between the user's data and a
+file that has to open.
+
+Dates are days since 1899-12-30, because Excel's 1900 system contains
+1900-02-29 — a day that did not exist, kept from Lotus 1-2-3 deliberately.
+Before 1900-03-01 no serial means the right day, so those dates go out as ISO
+text. Non-finite doubles and ints past 2^53 do the same: a value a double
+cannot hold is not improved by rounding it.
+
+No formula prefixing, unlike a CSV export. An inline string is not a formula,
+so `=cmd|...` arrives as text and values round-trip exactly.
+
+`zipStored`, `toExcelSerial`, `columnLetter` and `sheetNameProblem` are
+exported alongside it — a worksheet name Excel rejects is refused before the
+file is written, rather than arriving as "we found a problem with some content"
+with nothing naming the sheet.
+
+Detail panels can fetch what they show. `detailLoader` is called when a panel
+opens, with `detailPayload`, `isDetailLoading`, `detailError`,
+`invalidateDetail` and `invalidateAllDetails` around it, for the case where the
+panel holds an order's line items and the list query does not carry them.
+
+On open, not when the row is built — a grid of 50 rows would otherwise send 50
+requests for panels nobody looked at. Cached once loaded, because closing a
+panel is not a reason to throw its contents away.
+
+Results are matched by a per-key token, so a panel closed and reopened while
+the first request is in flight gets the second answer rather than whichever
+arrives last. A failure lands on the row rather than on `error`: one panel that
+would not load is not a failure of a table that is still perfectly readable,
+and it is not retried on every tap.
+
 ## 0.6.0
+
+### Note
+
+The 0.6.0 archive on pub.dev also contains the pivot, xlsx and detail-payload
+code listed under 0.7.0: it was published from a branch that already carried
+them, before they were documented. Nothing in it is broken — the extra modules
+are additive and tested — but 0.7.0 is the first version whose changelog
+matches what it ships, and publishing is forever, so this is recorded rather
+than corrected.
 
 ### Added
 

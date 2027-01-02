@@ -86,9 +86,10 @@ LatticeDataGrid<Employee>(
 | **Selection** | rows, cells, rectangular ranges, a tri-state checkbox column, keyboard navigation, TSV copy |
 | **Editing** | validated sessions, inline errors, optimistic writes, paste into a range, undo/redo |
 | **Paging** | local or server-driven, with a summary footer |
-| **Export** | RFC 4180 CSV, grouped CSV, clipboard text |
+| **Export** | RFC 4180 CSV, grouped CSV, clipboard text, `.xlsx` with typed cells |
 | **Saved views** | the whole arrangement - query, column order, widths, pins - as JSON |
 | **Conditional formatting** | data bars, colour scales, thresholds and value tones, decided in the engine |
+| **Pivot** | a field's values as columns, nested row groups, totals computed over rows |
 | **Sticky group headers** | the group you are inside stays named at the top while you scroll |
 | **Change flash** | a cell lights up when its value changes, for live feeds |
 | **Density** | compact, standard and comfortable, one setting |
@@ -98,7 +99,7 @@ LatticeDataGrid<Employee>(
 dependencies:
   lattice_flutter: ^0.2.0   # the widgets
   # or, for the engine alone, with no Flutter:
-  lattice_core: ^0.6.0
+  lattice_core: ^0.7.0
 ```
 
 ## The architecture, and why it is like that
