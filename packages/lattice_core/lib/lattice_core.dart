@@ -23,6 +23,7 @@ export 'src/layout.dart';
 export 'src/notifier.dart';
 export 'src/paste.dart';
 export 'src/query.dart';
+export 'src/reorder.dart';
 export 'src/rows.dart' hide LazyDataRowList, collectGroupPaths, flattenGroups;
 export 'src/selection.dart';
 export 'src/sort.dart' hide buildComparator, sortOrder, sortRows;
