@@ -53,6 +53,7 @@ class GridController<T> with GridChangeNotifier {
     bool treeExpandedByDefault = true,
     this.loadMoreSize,
     this.detailHeight,
+    this.detailLoader,
   })  : _columns = List<GridColumn<T>>.of(columns),
         _dataSource = dataSource,
         _sorts = List<SortSpec>.of(sorts),
@@ -176,6 +177,13 @@ class GridController<T> with GridChangeNotifier {
   /// adapter's own row-height builder, keyed off [DetailGridRow].
   final double? detailHeight;
 
+  /// Fetches what a detail panel shows, when that is not already in the row.
+  ///
+  /// Called when the panel opens, not when the row is built: opening is the
+  /// user asking for it, and a grid of 50 rows would otherwise fire 50
+  /// requests for panels nobody looked at.
+  final Future<Object?> Function(T row)? detailLoader;
+
   /// Which rows have their detail panel open, keyed by [rowKey].
   final Set<Object> _openDetails = <Object>{};
 
@@ -195,13 +203,133 @@ class GridController<T> with GridChangeNotifier {
   /// a panel the user opened belongs to a row, and a sort must not move it
   /// onto a different one.
   void toggleDetail(Object key) {
-    if (!_openDetails.remove(key)) _openDetails.add(key);
+    if (!_openDetails.remove(key)) {
+      _openDetails.add(key);
+      _requestDetail(key);
+    }
     _reapply();
   }
 
   void setDetailOpen(Object key, bool open) {
     final changed = open ? _openDetails.add(key) : _openDetails.remove(key);
-    if (changed) _reapply();
+    if (!changed) return;
+    if (open) _requestDetail(key);
+    _reapply();
+  }
+
+  // -- Detail payloads ------------------------------------------------------
+
+  final Map<Object, Object?> _detailPayloads = <Object, Object?>{};
+  final Set<Object> _detailLoading = <Object>{};
+  final Map<Object, Object> _detailErrors = <Object, Object>{};
+  final Map<Object, int> _detailTokens = <Object, int>{};
+  int _detailToken = 0;
+
+  /// Whether panels get their contents from [detailLoader].
+  bool get hasLazyDetails => detailLoader != null && rowKey != null;
+
+  /// What the loader returned for this row, or null when it has not returned.
+  ///
+  /// Cached once loaded, so closing and reopening a panel is instant. A caller
+  /// that wants it fetched again says so with [invalidateDetail]; nothing here
+  /// treats closing a panel as a reason to throw the contents away.
+  Object? detailPayload(Object key) => _detailPayloads[key];
+
+  /// Whether this row's panel has its contents.
+  bool hasDetailPayload(Object key) => _detailPayloads.containsKey(key);
+
+  /// Whether the grid is waiting for this row's panel contents.
+  bool isDetailLoading(Object key) => _detailLoading.contains(key);
+
+  /// Error from the last attempt to load this row's panel, if it failed.
+  ///
+  /// Per row, not on [error]: one panel that would not load is not a failure
+  /// of the grid, and showing it as one would blank a table that is perfectly
+  /// readable.
+  Object? detailError(Object key) => _detailErrors[key];
+
+  /// Forgets a row's panel contents, so they are fetched again next time it
+  /// opens — or immediately, if it is open now.
+  void invalidateDetail(Object key) {
+    _detailPayloads.remove(key);
+    _detailErrors.remove(key);
+    // Dropping the token abandons any request still in flight: its result is
+    // discarded on arrival. The loading flag has to go with it, or the key
+    // stays "loading" forever and can never be asked for again — the request
+    // that would clear it is the one that was just abandoned.
+    _detailTokens.remove(key);
+    _detailLoading.remove(key);
+    if (_openDetails.contains(key)) _requestDetail(key);
+    notifyListeners(changes: const {GridChange.rows});
+  }
+
+  /// Forgets every panel's contents, refetching the ones that are open.
+  void invalidateAllDetails() {
+    _detailPayloads.clear();
+    _detailErrors.clear();
+    _detailTokens.clear();
+    _detailLoading.clear();
+    for (final key in _openDetails) {
+      _requestDetail(key);
+    }
+    notifyListeners(changes: const {GridChange.rows});
+  }
+
+  void _requestDetail(Object key) {
+    final loader = detailLoader;
+    final identity = rowKey;
+    if (loader == null || identity == null) return;
+    if (_detailPayloads.containsKey(key)) return;
+    if (_detailLoading.contains(key)) return;
+    // A panel that failed is not retried on every open: the user asked once
+    // and got an error, and a row that reliably fails would otherwise send a
+    // request per tap. invalidateDetail is how you ask again.
+    if (_detailErrors.containsKey(key)) return;
+    final row = _rowForKey(key);
+    if (row == null) return;
+
+    final token = ++_detailToken;
+    _detailTokens[key] = token;
+    _detailLoading.add(key);
+    unawaited(_loadDetail(row, key, token, loader));
+  }
+
+  Future<void> _loadDetail(
+    T row,
+    Object key,
+    int token,
+    Future<Object?> Function(T row) loader,
+  ) async {
+    try {
+      final payload = await loader(row);
+      // A panel closed and reopened while the first request was in flight has
+      // a newer token; applying this one would show the older answer.
+      if (isDisposed || _detailTokens[key] != token) return;
+      _detailPayloads[key] = payload;
+    } on FetchCancelled {
+      return;
+    } catch (error) {
+      if (isDisposed || _detailTokens[key] != token) return;
+      _detailErrors[key] = error;
+    } finally {
+      // Only the request that still owns the key clears its loading flag. A
+      // superseded request clearing it would say "not loading" while the
+      // request that replaced it is still out.
+      if (_detailTokens[key] == token) {
+        _detailLoading.remove(key);
+        if (!isDisposed) notifyListeners(changes: const {GridChange.rows});
+      }
+    }
+  }
+
+  T? _rowForKey(Object key) {
+    final identity = rowKey;
+    if (identity == null) return null;
+    final candidates = _dataSource.localRows ?? _result?.rows ?? const [];
+    for (final row in candidates) {
+      if (identity(row) == key) return row;
+    }
+    return null;
   }
 
   void closeAllDetails() {
