@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0
+## 0.6.0
 
 ### Added
 
@@ -42,6 +42,10 @@ everything below the drop. It returns null rather than rounding when two
 adjacent ranks are consecutive doubles — a rounded rank is equal to a
 neighbour, and equal ranks are an arbitrary order — and `normaliseRanks` is the
 deliberate, expensive fix.
+
+## 0.5.0
+
+### Added
 
 `FilterOperator.isNotIn`, the complement of `isIn`.
 
