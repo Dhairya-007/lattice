@@ -473,7 +473,13 @@ class XlsxExporter<T> {
           value.second == 0 &&
           value.millisecond == 0;
       final style = midnight ? _styleDate : _styleDateTime;
-      return '<c r="$reference" s="$style"><v>$serial</v></c>';
+      // A whole day prints as "46037.0" from a double; the trailing ".0" is
+      // accepted by Excel but it is noise in every date cell of the file, and
+      // it makes the part differ from the same export written elsewhere.
+      final text = serial == serial.roundToDouble()
+          ? serial.toInt().toString()
+          : serial.toString();
+      return '<c r="$reference" s="$style"><v>$text</v></c>';
     }
     return _inlineStringCell(reference, '$value', _styleDefault);
   }
