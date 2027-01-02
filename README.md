@@ -81,6 +81,7 @@ LatticeDataGrid<Employee>(
 | **Frozen columns and rows** | leading and trailing panes, plus rows pinned to the top and bottom |
 | **Stacked headers** | header rows spanning several columns, following reorders and hidden columns |
 | **Column menu** | sort, pin, hide, reset width, drag to reorder, and a chooser to bring columns back |
+| **Row order** | move one row or a block, resolved against the data rather than the screen, refused by name under a sort |
 | **Virtualization** | uniform and variable row heights, plus column windowing for wide grids |
 | **Selection** | rows, cells, rectangular ranges, a tri-state checkbox column, keyboard navigation, TSV copy |
 | **Editing** | validated sessions, inline errors, optimistic writes, paste into a range, undo/redo |

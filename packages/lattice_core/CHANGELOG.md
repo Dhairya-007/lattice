@@ -4,6 +4,45 @@
 
 ### Added
 
+Row reordering. `resolveRowMove(context, movedKey, targetKey, edge)` turns a
+drop onto a row into a `RowMove` against the source list, `applyRowMove` and
+`applyRowMoves` apply it, and `RowDropEdge` says which side of the target the
+row lands on. The decision lives in the engine, so an adapter translates the
+gesture and nothing else.
+
+A drop is expressed relative to a row because that is what a gesture has — the
+pointer is over a row, in its top or bottom half — and turning that into an
+index is the part that goes wrong.
+
+Where it goes wrong is under a filter. With four rows hidden between two
+visible ones, a row dropped after the second visible row has two plausible
+destinations, and they look identical until the filter is cleared. Indices
+resolve against the source list, so it lands beside the target's source
+neighbour.
+
+A move is refused rather than reinterpreted when the order is not the user's to
+choose. `RowMoveRefusal` names each case and `refusalMessage` gives a sentence
+for it, so a disabled drag handle can say why: under a sort, position is a
+function of the values; under grouping, a move across groups is a change to the
+grouped value; in a tree it is reparenting; without a `rowKey` there is no way
+to name the row that moved.
+
+`RowMove.toIndex` is a post-removal position — the index the row takes in the
+list with itself already out. That convention makes `inverse` the pair swapped
+with no direction correction, and it is the off-by-one that otherwise puts a
+row dragged to the bottom second from the bottom.
+
+`applyRowMoves` is not a loop over `applyRowMove`: each single move shifts the
+indices the next one was resolved against, so a multi-row drag applied a row at
+a time comes back scrambled. The block is lifted out and reinserted together.
+
+For an order that survives a reload there is `rankBetween`, which finds a number
+between two neighbours so a move writes one cell instead of renumbering
+everything below the drop. It returns null rather than rounding when two
+adjacent ranks are consecutive doubles — a rounded rank is equal to a
+neighbour, and equal ranks are an arbitrary order — and `normaliseRanks` is the
+deliberate, expensive fix.
+
 `FilterOperator.isNotIn`, the complement of `isIn`.
 
 The engine already had `notEquals` and `notContains`, the negated forms of
