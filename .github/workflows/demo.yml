@@ -63,14 +63,19 @@ jobs:
         run: flutter build web --release --base-href /lattice/
 
       - uses: actions/upload-pages-artifact@v5
-        if: vars.PUBLISH_DEMO == 'true'
+        if: vars.PUBLISH_DEMO == 'true' && github.ref == 'refs/heads/main'
         with:
           path: packages/lattice_flutter/example/build/web
 
   publish:
     name: Publish to Pages
     needs: build
-    if: vars.PUBLISH_DEMO == 'true'
+    # Only from main. A pull request cannot deploy to the github-pages
+    # environment — and should not: the deploy replaces the live site, so a
+    # branch publishing over it would make every open PR a release. The build
+    # above still runs on a pull request, which is what catches a demo that
+    # stopped compiling.
+    if: vars.PUBLISH_DEMO == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       pages: write
