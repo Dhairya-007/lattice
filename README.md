@@ -98,7 +98,7 @@ LatticeDataGrid<Employee>(
 dependencies:
   lattice_flutter: ^0.2.0   # the widgets
   # or, for the engine alone, with no Flutter:
-  lattice_core: ^0.5.0
+  lattice_core: ^0.6.0
 ```
 
 ## The architecture, and why it is like that
